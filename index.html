@@ -297,7 +297,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <script>
 /* Diagnóstico de arranque (ES5, corre antes que la app): si la app falla o no termina de cargar, lo dice en pantalla */
 var __bootErr="";
-function __bootShow(){var b=document.getElementById("boot");if(!b)return;b.innerHTML="";
+function __bootShow(){var b=document.getElementById("boot");if(!b||b.getAttribute("data-err"))return;
+ if(window.__bootStep&&!__bootErr){b.innerHTML="";var w=document.createElement("div");w.style.cssText="max-width:520px;margin:0 auto;text-align:left;line-height:1.5";
+  var hh=document.createElement("b");hh.textContent="Está tardando más de lo normal…";w.appendChild(hh);
+  var pp=document.createElement("p");pp.textContent="Paso actual: "+window.__bootStep+". Si no avanza en un minuto, recargá la página (F5). Si sigue igual, mandá una captura de esta pantalla.";w.appendChild(pp);
+  var uu=document.createElement("p");uu.style.cssText="font-size:11px;color:#64748b;word-break:break-all";uu.textContent="Navegador: "+navigator.userAgent;w.appendChild(uu);b.appendChild(w);return}
+ b.innerHTML="";
  var t=document.createElement("div");t.style.cssText="max-width:520px;margin:0 auto;text-align:left;line-height:1.5";
  var h=document.createElement("b");h.textContent="La aplicación no pudo arrancar en esta vista.";t.appendChild(h);
  var p=document.createElement("p");p.textContent="Abrí el enlace en Chrome (Android) o Safari (iPhone) actualizados. Si usás el archivo .html, no lo abras desde WhatsApp, Drive o la app Archivos: esos visores no ejecutan la aplicación. Guardalo en el teléfono y abrilo con el navegador.";t.appendChild(p);
@@ -636,12 +641,18 @@ async function sbLogout(){ask("Cerrar sesión","Se cierra la sesión en este dis
    Los cambios de otros se leen revisando la carpeta cada 15 s (y al volver a la pestaña). */
 const MS=(()=>{const C=(window.FARO_CFG&&window.FARO_CFG.ms)||{};const G="https://graph.microsoft.com/v1.0";
  const SCOPES=["User.Read","Files.ReadWrite.All"];let app=null,acct=null,drive="",datos="",fotos="";
+ const step=s=>{window.__bootStep=s;const b=document.getElementById("boot");if(b)b.innerHTML='<div style="max-width:520px;margin:0 auto;text-align:center;color:#475569">'+esc(s)+"…</div>"};
+ const within=(p,ms,code)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:code||"timeout",errorCode:code||"timeout",message:"sin respuesta después de "+Math.round(ms/1000)+" s"}),ms))]);
  const base=()=>location.origin+location.pathname.replace(/[^/]*$/,"");
  const configured=()=>!!(window.msal&&window.msal.PublicClientApplication)&&/^[0-9a-f-]{36}$/i.test(String(C.clientId||"").trim())&&/^https:\/\//.test(String(C.carpeta||"").trim());
- async function token(){try{return(await app.acquireTokenSilent({scopes:SCOPES,account:acct,redirectUri:base()+"redirect.html"})).accessToken}
-  catch(e){if(e&&/interaction_required|login_required|consent_required|no_tokens_found|invalid_grant/i.test((e.errorCode||"")+" "+(e.message||""))){await app.acquireTokenRedirect({scopes:SCOPES,account:acct,redirectUri:base()+"redirect.html"});return new Promise(()=>{})}throw e}}
+ async function token(){try{const r=await within(app.acquireTokenSilent({scopes:SCOPES,account:acct,redirectUri:base()+"redirect.html"}),20000,"token_timeout");try{sessionStorage.removeItem("faroTokRedir")}catch(x){}return r.accessToken}
+  catch(e){let n=0;try{n=+sessionStorage.getItem("faroTokRedir")||0}catch(x){}
+   if(n<1){try{sessionStorage.setItem("faroTokRedir",String(n+1))}catch(x){}step("Renovando el permiso con Microsoft");await app.acquireTokenRedirect({scopes:SCOPES,account:acct,redirectUri:base()+"redirect.html"});await sleep(15000)}
+   try{sessionStorage.removeItem("faroTokRedir")}catch(x){}
+   throw{code:"auth",message:"Microsoft no entregó el permiso ("+((e&&(e.errorCode||e.code))||"")+(e&&e.message?": "+String(e.message).slice(0,160):"")+")"}}}
  async function g(method,url,body,type,raw){let t=await token();
-  for(let i=0;i<3;i++){let r;try{r=await fetch(/^https:/.test(url)?url:G+url,{method,headers:Object.assign({Authorization:"Bearer "+t},type?{"Content-Type":type}:{}),body})}catch(e){if(i<2){await sleep(800*(i+1));continue}throw{code:"unavailable",message:"sin conexión"}}
+  for(let i=0;i<3;i++){let r;const ac=typeof AbortController==="function"?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),30000):0;
+   try{r=await fetch(/^https:/.test(url)?url:G+url,{method,headers:Object.assign({Authorization:"Bearer "+t},type?{"Content-Type":type}:{}),body,signal:ac?ac.signal:undefined})}catch(e){clearTimeout(tm);if(i<2){await sleep(800*(i+1));continue}throw{code:"unavailable",message:e&&e.name==="AbortError"?"Microsoft no respondió en 30 s":"sin conexión con Microsoft ("+(e&&e.message||e)+")"}}clearTimeout(tm);
    if(r.status===401&&i===0){t=await token();continue}
    if((r.status===429||r.status===503||r.status===504)&&i<2){await sleep(1000*(+r.headers.get("Retry-After")||2));continue}
    if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===403||r.status===401?"permission_denied":r.status===404?"not_found":r.status===413?"too_large":r.status===507?"quota_exceeded":"unavailable",status:r.status,message:m}}
@@ -650,14 +661,21 @@ const MS=(()=>{const C=(window.FARO_CFG&&window.FARO_CFG.ms)||{};const G="https:
  async function sub(name){try{return(await g("GET",`/drives/${drive}/items/${C.folderId}:/${name}`)).id}catch(e){if(e.code!=="not_found")throw e}
   try{return(await g("POST",`/drives/${drive}/items/${C.folderId}/children`,JSON.stringify({name,folder:{},"@microsoft.graph.conflictBehavior":"fail"}),"application/json")).id}
   catch(e){return(await g("GET",`/drives/${drive}/items/${C.folderId}:/${name}`)).id}}
- async function start(){app=new msal.PublicClientApplication({auth:{clientId:String(C.clientId).trim(),authority:"https://login.microsoftonline.com/"+(String(C.tenantId||"").trim()||"organizations"),redirectUri:base()+"redirect.html",postLogoutRedirectUri:base()},cache:{cacheLocation:"localStorage"}});
-  await app.initialize();const res=await app.handleRedirectPromise().catch(e=>{loginBoxMs("No se pudo iniciar sesión: "+(e.errorCode||e.message||e));return null});
+ async function start(){BACKEND="ms";step("Conectando con Microsoft");
+  if(/[?&](admin_consent|error)=/.test(location.search)){const q=new URLSearchParams(location.search);try{history.replaceState(null,"",location.pathname)}catch(x){}
+   if(q.get("error"))throw new Error("La aprobación del administrador no se completó: "+(q.get("error_description")||q.get("error")));}
+  app=new msal.PublicClientApplication({auth:{clientId:String(C.clientId).trim(),authority:"https://login.microsoftonline.com/"+(String(C.tenantId||"").trim()||"organizations"),redirectUri:base()+"redirect.html",postLogoutRedirectUri:base()},cache:{cacheLocation:"localStorage"}});
+  await within(app.initialize(),20000);step("Verificando la sesión");const res=await app.handleRedirectPromise().catch(e=>{loginBoxMs("No se pudo iniciar sesión: "+(e.errorCode||e.message||e));return null});
   acct=(res&&res.account)||app.getActiveAccount()||app.getAllAccounts()[0];
   if(!acct){await new Promise(()=>loginBoxMs())}
   app.setActiveAccount(acct);BACKEND="ms";SBUSER={email:acct.username||acct.name||""};
   const lo=document.getElementById("sbUser");if(lo){lo.style.display="";lo.title="Sesión: "+SBUSER.email+" · tocar para salir"}
-  const it=await g("GET",`/shares/u!${b64u(String(C.carpeta).trim())}/driveItem`).catch(e=>{throw new Error(e.code==="permission_denied"||e.code==="not_found"?"tu cuenta no tiene acceso a la carpeta compartida configurada":"no se pudo abrir la carpeta compartida ("+(e.message||e.code)+")")});
-  drive=it.parentReference.driveId;C.folderId=it.id;datos=await sub("datos");fotos=await sub("fotos")}
+  step("Abriendo la carpeta compartida ("+SBUSER.email+")");
+  const it=await g("GET",`/shares/u!${b64u(String(C.carpeta).trim())}/driveItem`).catch(e=>{throw new Error(e.code==="permission_denied"||e.code==="not_found"?"La cuenta "+SBUSER.email+" no tiene acceso a la carpeta compartida. Compartila con esa cuenta (Puede editar) y volvé a entrar.":"No se pudo abrir la carpeta compartida: "+(e.message||e.code))});
+  drive=it.parentReference.driveId;C.folderId=it.id;
+  step("Preparando las carpetas datos y fotos");
+  try{datos=await sub("datos");fotos=await sub("fotos")}catch(e){throw new Error(e.code==="permission_denied"?"La cuenta "+SBUSER.email+" puede ver la carpeta pero no crear las subcarpetas: necesita permiso Puede editar (o que el dueño entre primero).":"No se pudieron preparar las subcarpetas: "+(e.message||e.code))}
+  step("Cargando la aplicación")}
  function loginBoxMs(msg){const o=loginBox("ms",msg);o.onsubmit=e=>{e.preventDefault();app.loginRedirect({scopes:SCOPES,prompt:"select_account"})}}
  async function logout(){ask("Cerrar sesión","Se cierra la sesión de Microsoft en este dispositivo y se borra la copia local. Los datos quedan en la carpeta compartida.","Cerrar sesión",async()=>{
   try{await cloudQ}catch(e){}try{localStorage.removeItem(DBN)}catch(e){}try{await idbPut("")}catch(e){}SBUSER=null;await app.logoutRedirect({account:acct})})}
@@ -695,7 +713,8 @@ const MS=(()=>{const C=(window.FARO_CFG&&window.FARO_CFG.ms)||{};const G="https:
  async function urls(ids){const m={};for(let i=0;i<ids.length;i+=20){const part=ids.slice(i,i+20);
    const r=await g("POST","/$batch",JSON.stringify({requests:part.map((id,k)=>({id:String(k),method:"GET",url:`/drives/${drive}/items/${id}`}))}),"application/json");
    (r.responses||[]).forEach(x=>{const id=part[+x.id];if(x.status===200&&x.body&&x.body["@microsoft.graph.downloadUrl"])m[id]=x.body["@microsoft.graph.downloadUrl"]})}return m}
- return{configured,start,logout,adapter,assets,urls}})();
+ async function forceLogout(){try{localStorage.removeItem(DBN)}catch(e){}try{await idbPut("")}catch(e){}try{await app.logoutRedirect({account:acct})}catch(e){location.reload()}}
+ return{configured,start,logout,forceLogout,adapter,assets,urls}})();
 async function cloudInit(){let db=null;
  if(BACKEND==="sb"){db=sbAdapter(SB);ASSETS=sbAssets(SB);URLFETCH=sbUrlFetch}
  else if(BACKEND==="ms"){db=MS.adapter();ASSETS=MS.assets();URLFETCH=MS.urls}
@@ -1519,7 +1538,10 @@ window.addEventListener("error",e=>{console.error(e.message)});
 /* ===================== INICIO ===================== */
 (async()=>{try{const lt=$("#logoTop");if(lt)lt.src=LOGO;if(MS.configured())await MS.start();else if(sbConfigured())await sbStart();await load();lastSave=nowStr().slice(11);renderNav();renderFilters();go("dash");const b=$("#boot");if(b)b.remove();showSave();
   if(isWeb())cloudInit();else if(FRAMED){getDL();cloudInit()}}
- catch(e){console.error(e);const b=$("#boot");if(b)b.innerHTML=`<b>No se pudo iniciar la aplicación en esta vista.</b><br>${esc(e.message)}<br><br>Abrí el archivo con Chrome o Safari. Si el problema sigue, restaurá un respaldo JSON desde Configuración.`}})();
+ catch(e){console.error(e);const b=$("#boot");if(b)b.setAttribute("data-err","1");const msg=(e&&(e.message||e.errorCode||e.code))||String(e);
+  if(b)b.innerHTML=isWeb()||window.__bootStep?`<div style="max-width:560px;margin:0 auto;text-align:left;line-height:1.5"><b>No se pudo abrir la aplicación.</b><p>${esc(msg)}</p><p class="small mut">Paso: ${esc(window.__bootStep||"")}</p>
+   <button class="btn pri" onclick="location.reload()">Reintentar</button> ${BACKEND==="ms"?'<button class="btn" onclick="MS.forceLogout()">Salir y entrar con otra cuenta</button>':""}</div>`
+   :`<b>No se pudo iniciar la aplicación en esta vista.</b><br>${esc(msg)}<br><br>Abrí el archivo con Chrome o Safari. Si el problema sigue, restaurá un respaldo JSON desde Configuración.`}})();
 </script>
 </body>
 </html>
