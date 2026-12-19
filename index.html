@@ -666,7 +666,7 @@ const MS=(()=>{const C=(window.FARO_CFG&&window.FARO_CFG.ms)||{};const G="https:
    if(q.get("error"))throw new Error("La aprobación del administrador no se completó: "+(q.get("error_description")||q.get("error")));}
   app=new msal.PublicClientApplication({auth:{clientId:String(C.clientId).trim(),authority:"https://login.microsoftonline.com/"+(String(C.tenantId||"").trim()||"organizations"),redirectUri:base()+"redirect.html",postLogoutRedirectUri:base()},cache:{cacheLocation:"localStorage"}});
   await within(app.initialize(),20000);step("Verificando la sesión");const res=await app.handleRedirectPromise().catch(e=>{loginBoxMs("No se pudo iniciar sesión: "+(e.errorCode||e.message||e));return null});
-  acct=(res&&res.account)||app.getActiveAccount()||app.getAllAccounts()[0];
+  const all=app.getAllAccounts().slice().sort((a,b)=>(((b.idTokenClaims||{}).iat)||0)-(((a.idTokenClaims||{}).iat)||0));acct=(res&&res.account)||all[0]||null;
   if(!acct){await new Promise(()=>loginBoxMs())}
   app.setActiveAccount(acct);BACKEND="ms";SBUSER={email:acct.username||acct.name||""};
   const lo=document.getElementById("sbUser");if(lo){lo.style.display="";lo.title="Sesión: "+SBUSER.email+" · tocar para salir"}
@@ -678,7 +678,7 @@ const MS=(()=>{const C=(window.FARO_CFG&&window.FARO_CFG.ms)||{};const G="https:
   step("Cargando la aplicación")}
  function loginBoxMs(msg){const o=loginBox("ms",msg);o.onsubmit=e=>{e.preventDefault();app.loginRedirect({scopes:SCOPES,prompt:"select_account"})}}
  async function logout(){ask("Cerrar sesión","Se cierra la sesión de Microsoft en este dispositivo y se borra la copia local. Los datos quedan en la carpeta compartida.","Cerrar sesión",async()=>{
-  try{await cloudQ}catch(e){}try{localStorage.removeItem(DBN)}catch(e){}try{await idbPut("")}catch(e){}SBUSER=null;await app.logoutRedirect({account:acct})})}
+  try{await cloudQ}catch(e){}try{localStorage.removeItem(DBN)}catch(e){}try{await idbPut("")}catch(e){}SBUSER=null;const a=acct;wipeMsal();try{await app.logoutRedirect({account:a})}catch(e){location.replace(base())}})}
  const fname=p=>p.replace("/","__")+".json",pname=n=>n.replace(/\.json$/,"").replace("__","/");
  function adapter(){const rows={},tags={},cols={},docs={};let loaded=false,busy=false;
   const cp=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
@@ -713,7 +713,8 @@ const MS=(()=>{const C=(window.FARO_CFG&&window.FARO_CFG.ms)||{};const G="https:
  async function urls(ids){const m={};for(let i=0;i<ids.length;i+=20){const part=ids.slice(i,i+20);
    const r=await g("POST","/$batch",JSON.stringify({requests:part.map((id,k)=>({id:String(k),method:"GET",url:`/drives/${drive}/items/${id}`}))}),"application/json");
    (r.responses||[]).forEach(x=>{const id=part[+x.id];if(x.status===200&&x.body&&x.body["@microsoft.graph.downloadUrl"])m[id]=x.body["@microsoft.graph.downloadUrl"]})}return m}
- async function forceLogout(){try{localStorage.removeItem(DBN)}catch(e){}try{await idbPut("")}catch(e){}try{await app.logoutRedirect({account:acct})}catch(e){location.reload()}}
+ function wipeMsal(){[localStorage,sessionStorage].forEach(st=>{try{Object.keys(st).filter(k=>/msal/i.test(k)||/^[0-9a-f-]{36}\./i.test(k)).forEach(k=>st.removeItem(k))}catch(e){}})}
+ async function forceLogout(){try{localStorage.removeItem(DBN)}catch(e){}try{await idbPut("")}catch(e){}wipeMsal();try{sessionStorage.setItem("faroPick","1")}catch(e){}location.replace(base())}
  return{configured,start,logout,forceLogout,adapter,assets,urls}})();
 async function cloudInit(){let db=null;
  if(BACKEND==="sb"){db=sbAdapter(SB);ASSETS=sbAssets(SB);URLFETCH=sbUrlFetch}
