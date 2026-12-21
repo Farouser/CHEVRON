@@ -63,7 +63,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g21{grid-template-columns:2fr 1fr}.g12{grid-template-columns:1fr 2fr}
 .mt{margin-top:14px}
 /* KPIs */
-.kpis{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
 .kpi{border-radius:12px;padding:12px 14px;color:#fff;cursor:pointer;position:relative;overflow:hidden;border:0;text-align:left}
 .kpi:hover{filter:brightness(1.06);transform:translateY(-1px)}
 .kpi .v{font-size:26px;font-weight:800;line-height:1.1}
@@ -273,7 +273,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
  .btn.sm{padding:6px 10px}
 }
 @media (max-width:1650px){.top h1{display:none}}
-@media (max-width:1250px){.kpis{grid-template-columns:repeat(4,1fr)}.g4{grid-template-columns:1fr 1fr}}
+@media (max-width:1250px) and (min-width:641px){.kpis{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:1fr 1fr}}
 @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:sticky;top:0;z-index:30;height:auto;overflow:visible}.navtog{display:flex}.nav{display:none;position:absolute;left:0;right:0;top:100%;background:var(--navy);padding:4px 8px 12px;max-height:75vh;overflow:auto;box-shadow:0 10px 24px rgba(0,0,0,.35)}.side.open .nav{display:block}.nav .sep{display:block}.nav button{width:100%;padding:11px 12px;font-size:15px}.brand,.sidefoot{display:none}
 .g2,.g3,.g21,.g12{grid-template-columns:1fr}.minis{grid-template-columns:1fr 1fr}.top{position:static}}
 @media print{
@@ -315,7 +315,7 @@ setTimeout(function(){if(document.getElementById("boot"))__bootShow()},15000);
 <body>
 <div class="app">
  <aside class="side">
-  <div class="brand"><b>PLAN MAESTRO 2027</b><span>Mantenimiento preventivo · Chevron<br>28 variadores ABB + 28 motores</span></div>
+  <div class="brand"><b>PLAN MAESTRO 2027</b><span>Mantenimiento preventivo · Chevron</span></div>
   <button class="navtog" id="navTog" data-a="navtog" aria-label="Menú de módulos"><span>☰</span><b id="navCur">Dashboard</b><span class="car">▾</span></button>
   <nav class="nav" id="nav"></nav>
   <div class="sidefoot" id="sidefoot"></div>
@@ -333,7 +333,7 @@ setTimeout(function(){if(document.getElementById("boot"))__bootShow()},15000);
     <button class="btn ghost" data-a="clearF">Limpiar</button>
    </div>
    <div class="tright">
-    <button class="btn" data-go="pend" id="pendBtn" style="background:#f59e0b;border-color:#f59e0b;color:#111">📎 Info pendiente 15</button>
+    <button class="btn" data-go="pend" id="pendBtn" style="background:#f59e0b;border-color:#f59e0b;color:#111">📎 Info pendiente</button>
     <button class="btn pri" data-a="save">GUARDAR</button>
     <img class="logo" id="logoTop" alt="FARO Automatización Industrial">
     <span class="savest" id="savest">—</span>
@@ -900,7 +900,7 @@ function renderNav(){$("#nav").innerHTML=MODS.map(([k,l],i)=>({dash:'<div class=
  $("#sidefoot").innerHTML=`Fuente: ${esc(S.fuente)}<br>${S.sets.length} conjuntos en sistema`;
  const nc=$("#navCur");if(nc){const mm=MODS.find(x=>x[0]===UI.mod);nc.textContent=mm?(mm[0]==="pend"?"Info pendiente":mm[1]):""}
  const fb=$("#fBtn"),nf=Object.values(UI.f).filter(Boolean).length;if(fb&&!$(".top").classList.contains("fo"))fb.textContent="☰ Filtros"+(nf?` (${nf})`:"");
- const pb=$("#pendBtn");if(pb)pb.textContent="📎 Info pendiente "+(provSets().length-pendDone())}
+ const pb=$("#pendBtn");if(pb)pb.textContent="📎 Info pendiente "+pendDone()+"/"+provSets().length}
 function go(m){const sd=$(".side");if(sd)sd.classList.remove("open");UI.mod=m;$$(".mod").forEach(s=>s.classList.toggle("on",s.id==="m-"+m));renderNav();renderMod();window.scrollTo(0,0)}
 function renderFilters(){const f=UI.f;const models=[...new Set(S.sets.map(s=>s.vfd.modelo))].sort();const areas=[...new Set(S.sets.map(s=>areaOf(s.vfd)))].sort();
  const opt=(arr,sel,all)=>`<option value="">${all}</option>`+arr.map(a=>{const v=Array.isArray(a)?a[0]:a,l=Array.isArray(a)?a[1]:a;return `<option value="${esc(v)}" ${String(v)===sel?"selected":""}>${esc(l)}</option>`}).join("");
@@ -912,7 +912,7 @@ function setF(k,v){UI.f[k]=UI.f[k]===v?"":v;renderFilters();renderMod()}
 function renderMod(){const m=UI.mod;({dash:rDash,inv:rInv,pend:rPend,vfd:rVfd,mot:rMot,cat:rCat,plan:rPlan,frq:rFrq,ejec:rEjec,meg:rMeg,his:rHis,rep:rRep,cfg:rCfg})[m]()}
 const stB=e=>`<span class="b ${ECLS[e]}">${esc(e)}</span>`;
 const hB=h=>`<span class="b ${HCLS[h]}">${esc(h)}</span>`;
-const srcB=s=>s.vfd.prov&&s.vfd.valid?'<span class="src src-a" title="Datos completados y validados en campo">VALIDADO EN CAMPO</span>':s.vfd.prov?'<span class="src src-p" title="Código provisional: equipo agrupado en el Excel sin TAG ni serie">PROVISIONAL</span>':'<span class="src src-x" title="Dato del Excel suministrado">EXCEL</span>';
+const srcB=s=>s.vfd.prov&&s.vfd.valid?'<span class="src src-a" title="Datos completados y validados en campo">VALIDADO EN CAMPO</span>':s.vfd.prov?'<span class="src src-p" title="Código provisional: equipo agrupado en el Excel sin TAG ni serie">PROVISIONAL</span>':'';
 
 /* ===================== DASHBOARD ===================== */
 function monthAgg(list){const prog=Array(12).fill(0),ejec=Array(12).fill(0),v=Array(12).fill(0),mo=Array(12).fill(0);
@@ -925,14 +925,12 @@ function rDash(){const L=filtered();const all=S.sets;
  const cumpl=prog?Math.round(done/prog*100):0;
  const motOk=all.filter(s=>motorFilled(s.mot)).length;
  $("#m-dash").innerHTML=`
- <div class="h2"><h2>Equipos activos</h2></div>
+ <div class="h2"><h2>Estado de Mantenimiento de Equipos</h2></div>
  ${activeF()}${(()=>{const al=L.filter(s=>megTrend(s).lvl);const rs=rutStats(L);const out=[];
   if(al.length)out.push(`<div class="note ${al.some(s=>megTrend(s).lvl===2)?"d":"w"}"><b>MEGGER</b><span>${al.length} motor(es) con alerta de tendencia de aislamiento: ${al.map(s=>`<a href="#" data-open="${s.id}" data-tab="meg">${esc(motLabel(s))}</a>`).join(", ")}</span></div>`);
   if(rs.venc)out.push(`<div class="note w"><b>Rutinas</b><span>${rs.venc} rutina(s) intermedia(s) vencida(s). <a href="#" data-go="frq">Ver frecuencias y rutinas</a></span></div>`);return out.join("")})()}
  <div class="kpis">
-  <button class="kpi k1" data-go="vfd"><div class="l">Variadores ABB</div><div class="v">${L.length}</div><div class="s">${L.filter(s=>!s.vfd.prov).length} identificados · ${L.filter(s=>s.vfd.prov).length} provisionales</div></button>
-  <button class="kpi k2" data-go="mot"><div class="l">Motores eléctricos</div><div class="v">${L.length}</div><div class="s">Placas levantadas: ${motOk}/${all.length}</div></button>
-  <button class="kpi k3" data-go="inv"><div class="l">Activos totales</div><div class="v">${L.length*2}</div><div class="s">VFD + motor</div></button>
+  <button class="kpi k1" data-go="inv"><div class="l">Conjuntos variador-motor</div><div class="v">${L.length}</div><div class="s">${L.length} VFD + ${L.length} motores<br>Placas levantadas: ${motOk}/${all.length}</div></button>
   <button class="kpi k4" data-go="plan"><div class="l">Programados</div><div class="v">${prog}</div><div class="s">${L.length-prog} sin programar</div></button>
   <button class="kpi k5" data-a="kf" data-v="Completada"><div class="l">Ejecutados</div><div class="v">${exec}</div><div class="s">${done} completados</div></button>
   <button class="kpi k6" data-go="ejec"><div class="l">Pendientes</div><div class="v">${pend}</div><div class="s">${L.filter(s=>estadoOf(s)==="Vencida").length} vencidos</div></button>
@@ -942,7 +940,7 @@ function rDash(){const L=filtered();const all=S.sets;
  <div class="g g21">
   <div class="card"><div style="display:flex;align-items:center;gap:10px"><div><h3>Activos y estado de mantenimiento</h3><div class="sub">Clic en una fila para abrir la orden de trabajo del conjunto</div></div><span style="flex:1"></span><button class="btn sm" data-go="inv">Ver inventario completo</button></div>
    <div class="tw" style="max-height:540px"><table><thead><tr><th>Conjunto</th><th>Variador (TAG / ubicación)</th><th>Modelo ABB</th><th>Mes</th><th>Estado</th><th>Salud</th><th>Avance</th></tr></thead><tbody>
-   ${L.map(s=>{const c=chkStats(s),e=estadoOf(s);return`<tr class="click" data-open="${s.id}"><td><b>${s.id}</b></td><td>${esc(vfdLabel(s))} ${srcB(s)}</td><td class="mono">${esc(s.vfd.modelo)}${OBS()[s.vfd.tag]?' <span title="'+esc(OBS()[s.vfd.tag])+'">⚠</span>':""}</td><td>${s.mes?MES[s.mes-1]:"—"}</td><td>${stB(e)}</td><td>${hB(saludOf(s))}</td><td><div class="bar" title="${c.pct}% del checklist"><i style="width:${c.pct}%"></i></div></td></tr>`}).join("")||'<tr><td colspan="7" class="empty">Sin resultados con estos filtros</td></tr>'}
+   ${L.map(s=>{const c=chkStats(s),e=estadoOf(s);return`<tr class="click" data-open="${s.id}"><td><b>${s.id}</b></td><td>${esc(vfdLabel(s))}</td><td class="mono">${esc(s.vfd.modelo)}${OBS()[s.vfd.tag]?' <span title="'+esc(OBS()[s.vfd.tag])+'">⚠</span>':""}</td><td>${s.mes?MES[s.mes-1]:"—"}</td><td>${stB(e)}</td><td>${hB(saludOf(s))}</td><td><div class="bar" title="${c.pct}% del checklist"><i style="width:${c.pct}%"></i></div></td></tr>`}).join("")||'<tr><td colspan="7" class="empty">Sin resultados con estos filtros</td></tr>'}
    </tbody></table></div></div>
   <div class="card"><h3>Estado de los conjuntos</h3><div class="sub">Clic en un segmento para filtrar</div><div class="chart" id="cDon"></div>
    <h3 class="mt">Actividad reciente</h3><ul class="act">${S.log.slice(0,8).map(l=>`<li><time>${esc(l.t.slice(5))}</time><span>${l.s?`<b>${esc(l.s)}</b> · `:""}${esc(l.x)}</span></li>`).join("")}</ul></div>
