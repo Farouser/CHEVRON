@@ -925,7 +925,7 @@ function rDash(){const L=filtered();const all=S.sets;
  const cumpl=prog?Math.round(done/prog*100):0;
  const motOk=all.filter(s=>motorFilled(s.mot)).length;
  $("#m-dash").innerHTML=`
- <div class="h2"><h2>Dashboard ejecutivo</h2><p>${S.sets.length} conjuntos variador-motor · preventivo de variadores (ventiladores, filtros, tarjetas, conexiones) y motores · datos vivos de esta aplicación</p></div>
+ <div class="h2"><h2>Equipos activos</h2></div>
  ${activeF()}${(()=>{const al=L.filter(s=>megTrend(s).lvl);const rs=rutStats(L);const out=[];
   if(al.length)out.push(`<div class="note ${al.some(s=>megTrend(s).lvl===2)?"d":"w"}"><b>MEGGER</b><span>${al.length} motor(es) con alerta de tendencia de aislamiento: ${al.map(s=>`<a href="#" data-open="${s.id}" data-tab="meg">${esc(motLabel(s))}</a>`).join(", ")}</span></div>`);
   if(rs.venc)out.push(`<div class="note w"><b>Rutinas</b><span>${rs.venc} rutina(s) intermedia(s) vencida(s). <a href="#" data-go="frq">Ver frecuencias y rutinas</a></span></div>`);return out.join("")})()}
